@@ -123,6 +123,7 @@
 !/MATLAB/Functions/Plotting/progress_points.m
 !/MATLAB/Functions/Propagators/DNLSE/dnlse.m
 !/MATLAB/Functions/Statistics/modal_statistics.m
+!/MATLAB/Functions/Statistics/volume_estimator.m
 !/MATLAB/Functions/System configuration/lattice_config.m
 !/MATLAB/Operators/Misc plots/constrained_dynamics.m
 !/MATLAB/Operators/Misc plots/manifold_visualization.m
