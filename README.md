@@ -1,4 +1,4 @@
-# Nonlinear wave dynamics
+# Multimode nonlinear dynamics
 
 This is my MATLAB toolkit for simulating nonlinear optical waves and studying them through the lens of statistical mechanics, which we call *optical thermodynamics*.
 
@@ -16,7 +16,7 @@ More is on the way: a multimode NLSE solver and Lugiato–Lefever codes (see [Co
 ## Getting started
 
 1. Clone or download this repository.
-2. In MATLAB, go to the repository folder and run `init_dir`. It adds the repository to your MATLAB path and moves you into its top folder. Heads up: it also clears your workspace.
+2. In MATLAB, go to the folder containing this README and run `init_pkg`. It adds the package's functions and operators; no parent workspace is required.
 3. Open any script in `MATLAB/Operators` and run it.
 
 The scripts in `MATLAB/Operators` are starting points, in the sense that each one has its parameters near the top, with lots of alternatives (other lattices, other launch conditions, other structures) sitting right there commented out. Changing parameters and uncommenting things is a great way to get familiar. The defaults take anywhere from a few seconds to about a minute to run.
@@ -57,13 +57,13 @@ The output `H` is ordered sublattice by sublattice, and `B{k}` lists the sites o
 
 ```matlab
 lattices = fullfile(codes_root(), 'MATLAB', 'Data', ...
-    'System configurations', 'Lattice configurations');
+    'System configurations', 'Lattice');
 [H, B] = lattice_config(true, fullfile(lattices, 'Jx_4x4'));
 ```
 
 With the first argument set to `true`, a mode viewer opens afterward, showing the spectrum and every mode's intensity and phase drawn on the lattice itself, for the full lattice and for each sublattice.
 
-**Example lattices** (in `MATLAB/Data/System configurations/Lattice configurations`):
+**Example lattices** (in `MATLAB/Data/System configurations/Lattice`):
 
 | File | Sites | Description |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Both scripts in `MATLAB/Operators/Propagation/BPM` use the split-step Fourier me
 ## Repository layout
 
 ```
-init_dir.m        adds the repository to the MATLAB path
+init_pkg.m        initialize the package in MATLAB
 MATLAB/
   Operators/      the scripts you run
   Functions/      the building blocks they call
@@ -174,7 +174,7 @@ Inside `MATLAB/Functions`:
 | `Thermodynamics/Microcanonical/Nearly linear` | `calculate_MC`, `weighted_volume`, `mixed_moments`, `marginals`, `pearson_correlations`, and `compute_weights` |
 | `Plotting` | the viewers, a progress bar, and `ot_colormap` |
 | `Materials` | `sellmeier_silica` |
-| `Basics` | `codes_root` (repository location), `noiser`, `degeneracy`, and small helpers |
+| `Basics` | `codes_root` (active MND package or snapshot location), `noiser`, `degeneracy`, and small helpers |
 
 `ot_colormap` gives every plot one interface to MATLAB's built-in colormaps and about 180 bundled scientific palettes.
 

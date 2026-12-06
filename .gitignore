@@ -1,6 +1,9 @@
 # Public release allowlist. Everything else stays local by default.
 # To publish a new file, add its exact path below before staging it.
 /*
+!/README.md
+!/LICENSE
+!/init_pkg.m
 !/MATLAB/
 /MATLAB/*
 !/MATLAB/Data/
@@ -39,12 +42,12 @@
 /MATLAB/Functions/Thermodynamics/Microcanonical/*
 !/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/
 /MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/*
-!/MATLAB/Data/System configurations/Lattice configurations/
+!/MATLAB/Data/System configurations/Lattice/
 !/MATLAB/Functions/Plotting/Colormaps/
 !/MATLAB/Functions/Propagators/DNLSE/
 !/MATLAB/Operators/Propagation/BPM/
 !/MATLAB/Operators/Propagation/DNLSE/
-/MATLAB/Data/System configurations/Lattice configurations/*
+/MATLAB/Data/System configurations/Lattice/*
 /MATLAB/Functions/Plotting/Colormaps/*
 /MATLAB/Functions/Propagators/DNLSE/*
 /MATLAB/Operators/Propagation/BPM/*
@@ -58,18 +61,16 @@
 !/.gitattributes
 !/.gitignore
 !/MATLAB/Functions/Basics/codes_root.m
-!/init_dir.m
-!/LICENSE
-!/MATLAB/Data/System configurations/Lattice configurations/14_ring.mat
-!/MATLAB/Data/System configurations/Lattice configurations/4_line.mat
-!/MATLAB/Data/System configurations/Lattice configurations/5_line.mat
-!/MATLAB/Data/System configurations/Lattice configurations/double_test.mat
-!/MATLAB/Data/System configurations/Lattice configurations/Jx_3x2.mat
-!/MATLAB/Data/System configurations/Lattice configurations/Jx_3x3.mat
-!/MATLAB/Data/System configurations/Lattice configurations/Jx_4x4.mat
-!/MATLAB/Data/System configurations/Lattice configurations/Jx_5x5.mat
-!/MATLAB/Data/System configurations/Lattice configurations/Jx_6x6.mat
-!/MATLAB/Data/System configurations/Lattice configurations/triple_test.mat
+!/MATLAB/Data/System configurations/Lattice/14_ring.mat
+!/MATLAB/Data/System configurations/Lattice/4_line.mat
+!/MATLAB/Data/System configurations/Lattice/5_line.mat
+!/MATLAB/Data/System configurations/Lattice/double_test.mat
+!/MATLAB/Data/System configurations/Lattice/Jx_3x2.mat
+!/MATLAB/Data/System configurations/Lattice/Jx_3x3.mat
+!/MATLAB/Data/System configurations/Lattice/Jx_4x4.mat
+!/MATLAB/Data/System configurations/Lattice/Jx_5x5.mat
+!/MATLAB/Data/System configurations/Lattice/Jx_6x6.mat
+!/MATLAB/Data/System configurations/Lattice/triple_test.mat
 !/MATLAB/Functions/Basics/degeneracy.m
 !/MATLAB/Functions/Basics/noiser.m
 !/MATLAB/Functions/Basics/system_hierarchy.m
@@ -130,4 +131,3 @@
 !/MATLAB/Operators/Propagation/BPM/bpm_tz.m
 !/MATLAB/Operators/Propagation/BPM/bpm_xz.m
 !/MATLAB/Operators/Propagation/DNLSE/kerr_dnlse.m
-!/README.md

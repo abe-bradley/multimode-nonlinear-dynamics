@@ -130,7 +130,7 @@ function [H_lattice,B] = lattice_config(plotting,load_location)
     state.initialized = false;
     state.cancelRequested = false;
     defaultPersistenceDirectory = string(fullfile(codes_root(), ...
-        'MATLAB','Data','System configurations','Lattice configurations'));
+        'MATLAB','Data','System configurations','Lattice'));
     defaultPersistenceFileName = "lattice";
     state.persistenceMode = "path";
     state.pendingPersistenceAction = "";

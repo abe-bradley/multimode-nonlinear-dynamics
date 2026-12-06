@@ -3,7 +3,7 @@ clc
 
 %% Lattice definition
 folder_path = fullfile(codes_root(),'MATLAB','Data', ...
-    'System configurations','Lattice configurations');
+    'System configurations','Lattice');
 % file_name = 'Jx_4x4';
 % file_name = 'triple_test';
 file_name = 'Jx_4x4';

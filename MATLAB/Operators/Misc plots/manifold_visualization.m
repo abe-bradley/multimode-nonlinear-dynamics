@@ -3,7 +3,7 @@ clc
 
 %% System definition
 folder_path = fullfile(codes_root(),'MATLAB','Data', ...
-    'System configurations','Lattice configurations');
+    'System configurations','Lattice');
 file_name = '5_line';
 
 H = lattice_config(false,fullfile(folder_path,file_name));
