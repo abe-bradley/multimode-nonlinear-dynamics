@@ -1,4 +1,4 @@
-function [x,rho] = marginals(k,x,U,P,epsilon)
+function [x,rho] = mc_marginals(k,x,U,P,epsilon)
     epsilon = epsilon(:).';
     x = x(x >= 0 & x < P);
 
@@ -14,7 +14,7 @@ function [x,rho] = marginals(k,x,U,P,epsilon)
         %% Physical slice support
         support = physical_support(U_s,P_s,epsilon);
         A = zeros(size(U_s));
-        A(support) = weighted_volume( ...
+        A(support) = mc_weighted_volume( ...
             U_s(support),P_s(support),epsilon,[],[0 0]);
 
         %% Normalize
@@ -26,7 +26,7 @@ function [x,rho] = marginals(k,x,U,P,epsilon)
         end
     else
         if ~isvector(U) || ~isscalar(P)
-            error('marginals:BatchSize',...
+            error('mc_marginals:BatchSize',...
                 'Batched U must be a vector and P must be scalar.')
         end
 
@@ -37,7 +37,7 @@ function [x,rho] = marginals(k,x,U,P,epsilon)
         %% Physical slice support
         support = physical_support(U_s,P_s,epsilon);
         A = zeros(size(U_s));
-        A(support) = weighted_volume( ...
+        A(support) = mc_weighted_volume( ...
             U_s(support),P_s(support),epsilon,[],[0 0]);
 
         %% Normalize each energy independently

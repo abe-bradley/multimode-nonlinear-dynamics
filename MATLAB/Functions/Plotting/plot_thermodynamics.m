@@ -87,6 +87,7 @@ function plot_thermodynamics(statistics,U,P,sysk)
         'Tag','ThermodynamicsFigure', ...
         'Color',[0.97 0.98 0.99], ...
         'Visible','off');
+    set_light_theme(viewer)
     viewer.WindowState = 'maximized';
 
     viewer_grid = uigridlayout(viewer,[2 1]);
@@ -102,8 +103,8 @@ function plot_thermodynamics(statistics,U,P,sysk)
     toolbar.Layout.Row = 1;
     toolbar.Layout.Column = 1;
 
-    toolbar_grid = uigridlayout(toolbar,[1 7]);
-    toolbar_grid.ColumnWidth = {70,220,55,250,55,100,'1x'};
+    toolbar_grid = uigridlayout(toolbar,[1 8]);
+    toolbar_grid.ColumnWidth = {65,170,45,220,64,64,64,'1x'};
     toolbar_grid.RowHeight = {'1x'};
     toolbar_grid.Padding = [12 7 12 7];
     toolbar_grid.ColumnSpacing = 8;
@@ -156,7 +157,30 @@ function plot_thermodynamics(statistics,U,P,sysk)
         'FontSize',16, ...
         'Visible','off', ...
         'Tag','ThermodynamicsModeDropdown');
-    mode_dropdown.Layout.Column = 6;
+    mode_dropdown.Layout.Column = [6 7];
+
+    %% Ensemble overlays
+    theory = struct( ...
+        'code',{'MC','CC','GC'}, ...
+        'name',{'Microcanonical','Canonical','Grand canonical (RJ)'}, ...
+        'color',{[1.00 0.40 0.60],[0.16 0.16 0.16],[0.00 0.46 0.40]}, ...
+        'line',{'-','--',':'},'marker',{'o','s','d'},'offset',{-1,0,1}, ...
+        'intensives',{@mc_intensives,@cc_intensives,@gc_intensives}, ...
+        'marginals',{@mc_marginals,@cc_marginals,@gc_marginals}, ...
+        'correlations',{@mc_correlations,@cc_correlations,@gc_correlations});
+    checks = gobjects(1,3);
+    for ii = 1:3
+        checks(ii) = uicheckbox(toolbar_grid, ...
+            'Text',theory(ii).code,'Tooltip',theory(ii).name, ...
+            'FontSize',16,'FontWeight','bold','FontColor',theory(ii).color, ...
+            'Value',true,'ValueChangedFcn',@selection_changed, ...
+            'Tag',['Thermodynamics' theory(ii).code 'Checkbox']);
+        checks(ii).Layout.Row = 1;
+        checks(ii).Layout.Column = 4+ii;
+    end
+    plot_axes = [];
+    simulation = [];
+    overlays = cell(1,3);
 
     %% Plot panel
     plot_panel = uipanel(viewer_grid, ...
@@ -187,8 +211,8 @@ function plot_thermodynamics(statistics,U,P,sysk)
         redraw_viewer()
     end
 
-    function selection_changed(~,~)
-        redraw_viewer()
+    function selection_changed(source,~)
+        redraw_viewer(source~=mode_dropdown)
     end
 
     function update_mode_selector()
@@ -205,12 +229,10 @@ function plot_thermodynamics(statistics,U,P,sysk)
     end
 
     function update_mode_visibility()
-        visible = 'off';
-        if string(plot_dropdown.Value) == "joint"
-            visible = 'on';
-        end
-        mode_label.Visible = visible;
-        mode_dropdown.Visible = visible;
+        joint = string(plot_dropdown.Value) == "joint";
+        mode_label.Visible = joint;
+        mode_dropdown.Visible = joint;
+        set(checks,'Visible',~joint)
     end
 
     function [statistics_plot,U_plot,P_plot,epsilon_plot] = selected_system()
@@ -229,7 +251,8 @@ function plot_thermodynamics(statistics,U,P,sysk)
         end
     end
 
-    function redraw_viewer()
+    function redraw_viewer(overlay_only)
+        if nargin==0, overlay_only = false; end
         if ~isvalid(viewer) || ~isvalid(plot_panel)
             return
         end
@@ -237,12 +260,16 @@ function plot_thermodynamics(statistics,U,P,sysk)
         system_dropdown.Enable = 'off';
         plot_dropdown.Enable = 'off';
         mode_dropdown.Enable = 'off';
+        set(checks,'Enable','off')
         viewer.Pointer = 'watch';
         drawnow
         cleanup = onCleanup(@() thermodynamic_restore_controls( ...
-            viewer,system_dropdown,plot_dropdown,mode_dropdown));
+            viewer,system_dropdown,plot_dropdown,mode_dropdown,checks));
 
-        delete(plot_panel.Children)
+        if ~overlay_only
+            delete(plot_panel.Children)
+            overlays = cell(1,3);
+        end
         try
             [statistics_plot,U_plot,P_plot,epsilon_plot] = selected_system();
             plot_type = string(plot_dropdown.Value);
@@ -254,20 +281,19 @@ function plot_thermodynamics(statistics,U,P,sysk)
                 [U_state,P_state,epsilon_plot] = thermodynamic_state( ...
                     statistics_plot,U_plot,P_plot,epsilon_plot);
 
-                switch plot_type
-                    case "occupations"
-                        plot_mean_occupations(plot_panel,statistics_plot, ...
-                            U_state,P_state,epsilon_plot)
-                    case "reciprocal"
-                        plot_reciprocal_occupations(plot_panel,statistics_plot, ...
-                            U_state,P_state,epsilon_plot)
-                    case "marginals"
-                        plot_marginals(plot_panel,statistics_plot, ...
-                            U_state,P_state,epsilon_plot)
-                    case "pearson"
-                        plot_pearson(plot_panel,statistics_plot, ...
-                            U_state,P_state,epsilon_plot)
+                if ~overlay_only
+                    switch plot_type
+                        case "occupations"
+                            [plot_axes,simulation] = plot_mean_occupations(plot_panel,statistics_plot,P_state);
+                        case "reciprocal"
+                            [plot_axes,simulation] = plot_reciprocal_occupations(plot_panel,statistics_plot,P_state,epsilon_plot);
+                        case "marginals"
+                            [plot_axes,simulation] = plot_marginals(plot_panel,statistics_plot,P_state);
+                        case "pearson"
+                            [plot_axes,simulation] = plot_pearson(plot_panel,statistics_plot);
+                    end
                 end
+                update_overlays(plot_type,U_state,P_state,epsilon_plot)
             end
         catch exception
             delete(plot_panel.Children)
@@ -276,6 +302,41 @@ function plot_thermodynamics(statistics,U,P,sysk)
 
         drawnow
         clear cleanup
+    end
+
+    function update_overlays(plot_type,energy,power,epsilon)
+        items = gobjects(1,4);
+        items(1) = simulation;
+        labels = {'Simulated',theory.name};
+        for tt = 1:numel(theory)
+            if ~checks(tt).Value
+                if ~isempty(overlays{tt})
+                    delete(overlays{tt})
+                    overlays{tt} = [];
+                end
+                continue
+            end
+            if isempty(overlays{tt})
+                try
+                    overlays{tt} = plot_theory(plot_axes,plot_type,theory(tt),energy,power,epsilon);
+                    checks(tt).Tooltip = theory(tt).name;
+                catch exception
+                    % One unavailable ensemble should not hide the data or other theories.
+                    checks(tt).Tooltip = [theory(tt).name ': ' exception.message];
+                    warning('plot_thermodynamics:Theory','%s',checks(tt).Tooltip)
+                    continue
+                end
+            end
+            items(tt+1) = overlays{tt}(1);
+        end
+        shown = isgraphics(items);
+        key = legend(plot_axes(1),items(shown),labels(shown),'Box','off','AutoUpdate','off');
+        if plot_type=="marginals" || plot_type=="pearson"
+            key.Orientation = 'horizontal';
+            key.Layout.Tile = 'north';
+        else
+            key.Location = 'best';
+        end
     end
 end
 
@@ -296,13 +357,10 @@ end
 
 function [U_state,P_state,epsilon] = ...
         thermodynamic_state(statistics,U,P,epsilon)
-    %% Late-window state
+    %% Initial ensemble constraints for the theoretical predictions
     M = thermodynamic_mode_count(statistics,'statistics');
-    if M < 3
-        error('Thermodynamic predictions require at least three modes.')
-    end
-    if ~isfield(statistics,'N_steps') || ~isfield(statistics,'N_init')
-        error('statistics must contain N_steps and N_init.')
+    if ~isfield(statistics,'N_init')
+        error('statistics must contain N_init.')
     end
     if ~isstruct(U) || ~isscalar(U) || ~isfield(U,'lin') ...
             || ~isfield(U.lin,'exact')
@@ -313,18 +371,14 @@ function [U_state,P_state,epsilon] = ...
     end
 
     U_lin = U.lin.exact;
-    N_steps = statistics.N_steps;
     N_init = statistics.N_init;
     if ~isnumeric(U_lin) || isempty(U_lin) || ~ismatrix(U_lin) ...
-            || size(U_lin,1) < N_steps || size(P,1) < N_steps ...
             || size(U_lin,2) ~= N_init || size(P,2) ~= N_init
-        error('U and P must cover the members and late steps used in statistics.')
+        error('U and P must include an initial value for each ensemble member.')
     end
 
-    I_end_U = size(U_lin,1) - N_steps + 1:size(U_lin,1);
-    I_end_P = size(P,1) - N_steps + 1:size(P,1);
-    U_state = mean(U_lin(I_end_U,:),'all');
-    P_state = mean(P(I_end_P,:),'all');
+    U_state = mean(U_lin(1,:));
+    P_state = mean(P(1,:));
     epsilon = epsilon(:);
 
     energy_scale = max(1,max(abs([epsilon;U_state])));
@@ -339,12 +393,12 @@ function [U_state,P_state,epsilon] = ...
         error('The modal energies and mean linear energy must be finite.')
     end
     if ~isreal(P_state) || ~isfinite(P_state) || P_state <= 0
-        error('The mean late-window power must be finite, real, and positive.')
+        error('The mean initial power must be finite, real, and positive.')
     end
 end
 
 function thermodynamic_restore_controls( ...
-        viewer,system_dropdown,plot_dropdown,mode_dropdown)
+        viewer,system_dropdown,plot_dropdown,mode_dropdown,checks)
     if isvalid(viewer)
         viewer.Pointer = 'arrow';
     end
@@ -357,6 +411,7 @@ function thermodynamic_restore_controls( ...
     if isvalid(mode_dropdown)
         mode_dropdown.Enable = 'on';
     end
+    set(checks(isvalid(checks)),'Enable','on')
 end
 
 function thermodynamic_message(parent,message)
@@ -373,22 +428,73 @@ function thermodynamic_message(parent,message)
     message_label.Layout.Column = 1;
 end
 
-function [J_RJ,J_MC] = equilibrium_occupations(U,P,epsilon)
-    [T,mu] = calculate_GC(U,P,epsilon);
-    J_RJ = rayleigh_jeans(T,mu,epsilon(:));
+function curves = plot_theory(ax,plot_type,theory,U,P,epsilon)
     M = numel(epsilon);
-    J_MC = zeros(M,1);
-    for mm = 1:M
-        alpha = zeros(1,M);
-        alpha(mm) = 1;
-        J_MC(mm) = mixed_moments(U,P,epsilon,alpha);
+    style = {'Color',theory.color,'LineStyle',theory.line, ...
+        'LineWidth',1.8,'DisplayName',theory.name};
+    if plot_type=="occupations" || plot_type=="reciprocal"
+        [~,~,~,J] = theory.intensives(U,P,epsilon);
+    end
+
+    switch plot_type
+        case "occupations"
+            modes = 1:M;
+            x = 1:0.05:M;
+            y = J/P;
+            if M>1, y = interp1(modes,y,x,'pchip'); end
+            curves = plot(ax,x+0.10*theory.offset,y,style{:}, ...
+                'Marker',theory.marker,'MarkerIndices',1:20:numel(x), ...
+                'MarkerFaceColor','w','MarkerSize',7);
+
+        case "reciprocal"
+            [x,y] = connect_energy_bands(epsilon,reciprocal_occupation(J/P));
+            curves = plot(ax,x,y,style{:},'Marker',theory.marker,'MarkerSize',7);
+
+        case "marginals"
+            curves = plot_marginal_theory(ax,theory,U,P,epsilon,style);
+
+        case "pearson"
+            rho = theory.correlations(U,P,epsilon);
+            % Include zero correlations: all off-diagonal GC values are zero.
+            pairs = triu(isfinite(rho),1);
+            [m,n] = find(pairs);
+            offset = 0.22*theory.offset;
+            curves = scatter3(ax,n+offset,m+offset,abs(rho(pairs)),52, ...
+                rho(pairs),theory.marker,'filled','MarkerEdgeColor',theory.color, ...
+                'LineWidth',1.4,'DisplayName',theory.name);
     end
 end
 
-function plot_mean_occupations(parent,statistics,U,P,epsilon)
-    %% Thermodynamic predictions
-    [J_RJ,J_MC] = equilibrium_occupations(U,P,epsilon);
+function curves = plot_marginal_theory(ax,theory,U,P,epsilon,style)
+    M = numel(epsilon);
+    x = cell(1,M);
+    pdf = cell(1,M);
+    grid = linspace(0,P,201);
+    for mm = 1:M
+        try
+            [x{mm},pdf{mm}] = theory.marginals(mm,grid,U,P,epsilon);
+        catch exception
+            if ~ismember(exception.identifier,{'cc_marginals:SingularDistribution', ...
+                    'gc_marginals:SingularDistribution','mc_weighted_volume:SingularSpectrum'})
+                rethrow(exception)
+            end
+            % A deterministic occupation is a point mass, not a density.
+            [~,~,~,J] = theory.intensives(U,P,epsilon);
+            x{mm} = J(mm);
+        end
+    end
 
+    curves = gobjects(1,M);
+    for mm = 1:M
+        if isempty(pdf{mm})
+            curves(mm) = xline(ax(mm),x{mm}/P,style{:});
+        else
+            curves(mm) = plot(ax(mm),x{mm}/P,P*pdf{mm},style{:});
+        end
+    end
+end
+
+function [plot_axes,simulation_plot] = plot_mean_occupations(parent,statistics,P)
     M = statistics.N_modes;
     modes = (1:M).';
     J_sim = statistics.first_moment(:);
@@ -412,49 +518,11 @@ function plot_mean_occupations(parent,statistics,U,P,epsilon)
     simulation_plot = patch(plot_axes,nan,nan,[1.00 0.50 0.00], ...
         'FaceAlpha',0.92,'EdgeColor','none');
 
-    marker_offset = 0.09;
-    RJ_modes = modes - marker_offset;
-    MC_modes = modes + marker_offset;
-    interpolation_modes = linspace(1,M,max(200,20*M));
-    RJ_interpolation = interp1(RJ_modes,J_RJ/P, ...
-        interpolation_modes - marker_offset,'pchip');
-    MC_interpolation = interp1(MC_modes,J_MC/P, ...
-        interpolation_modes + marker_offset,'pchip');
-
-    plot(plot_axes,interpolation_modes - marker_offset,RJ_interpolation, ...
-        ':','Color',[0.32 0.32 0.32],'LineWidth',1.25, ...
-        'HandleVisibility','off')
-    plot(plot_axes,RJ_modes,J_RJ/P,'d','LineStyle','none', ...
-        'Color',[0.32 0.32 0.32],'MarkerFaceColor','w', ...
-        'LineWidth',1.25,'MarkerSize',7.2,'HandleVisibility','off')
-    plot(plot_axes,interpolation_modes + marker_offset,MC_interpolation, ...
-        ':','Color',[0 0 0],'LineWidth',1.25,'HandleVisibility','off')
-    plot(plot_axes,MC_modes,J_MC/P,'o','LineStyle','none', ...
-        'Color',[0 0 0],'MarkerFaceColor',[0 0 0], ...
-        'LineWidth',1.25,'MarkerSize',7.8,'HandleVisibility','off')
-
-    RJ_plot = plot(plot_axes,nan,nan,':d', ...
-        'Color',[0.32 0.32 0.32],'MarkerFaceColor','w', ...
-        'LineWidth',1.25,'MarkerSize',7.2);
-    MC_plot = plot(plot_axes,nan,nan,':o', ...
-        'Color',[0 0 0],'MarkerFaceColor',[0 0 0], ...
-        'LineWidth',1.25,'MarkerSize',7.8);
-
-    hold(plot_axes,'off')
     xlabel(plot_axes,'Mode index, m')
     ylabel(plot_axes,'\langle J_m\rangle/P')
     title(plot_axes,'Equilibrium mean occupations')
-    legend(plot_axes,[simulation_plot,RJ_plot,MC_plot], ...
-        {'Simulated','Rayleigh-Jeans','Microcanonical'}, ...
-        'Location','northeast','Box','off')
     xlim(plot_axes,[0.35 M + 0.65])
     xticks(plot_axes,modes)
-
-    occupation_max = max([J_sim;J_RJ(:);J_MC(:)])/P;
-    if ~isfinite(occupation_max) || occupation_max <= 0
-        occupation_max = 1;
-    end
-    ylim(plot_axes,[0 1.1*occupation_max])
     grid(plot_axes,'on')
     box(plot_axes,'off')
     plot_axes.FontName = 'Times New Roman';
@@ -466,20 +534,8 @@ function plot_mean_occupations(parent,statistics,U,P,epsilon)
     plot_axes.Layer = 'top';
 end
 
-function plot_reciprocal_occupations(parent,statistics,U,P,epsilon)
-    %% Thermodynamic predictions
-    [J_RJ,J_MC] = equilibrium_occupations(U,P,epsilon);
-
-    J_sim = statistics.first_moment(:);
-    reciprocal_sim = reciprocal_occupation(J_sim/P);
-    reciprocal_RJ = reciprocal_occupation(J_RJ/P);
-    reciprocal_MC = reciprocal_occupation(J_MC/P);
-    [epsilon_RJ,reciprocal_RJ_plot] = ...
-        connect_energy_bands(epsilon,reciprocal_RJ);
-    [epsilon_MC,reciprocal_MC_plot] = ...
-        connect_energy_bands(epsilon,reciprocal_MC);
-
-    %% Plot
+function [plot_axes,simulated_plot] = plot_reciprocal_occupations(parent,statistics,P,epsilon)
+    reciprocal_sim = reciprocal_occupation(statistics.first_moment(:)/P);
     plot_layout = tiledlayout(parent,1,1, ...
         'TileSpacing','compact','Padding','compact');
     plot_axes = nexttile(plot_layout);
@@ -488,98 +544,43 @@ function plot_reciprocal_occupations(parent,statistics,U,P,epsilon)
     simulated_plot = plot(plot_axes,epsilon,reciprocal_sim,'o', ...
         'LineStyle','none','Color',[1.00 0.50 0.00], ...
         'MarkerFaceColor',[1.00 0.50 0.00],'MarkerSize',5);
-    RJ_plot = plot(plot_axes,epsilon_RJ,reciprocal_RJ_plot,':', ...
-        'Color',[0.20 0.20 0.20],'LineWidth',2);
-    MC_plot = plot(plot_axes,epsilon_MC,reciprocal_MC_plot,'-', ...
-        'Color',[0.50 0.10 0.40],'LineWidth',2);
-
-    plot(plot_axes,epsilon,reciprocal_RJ,'d','LineStyle','none', ...
-        'Color',[0.20 0.20 0.20],'MarkerFaceColor','w', ...
-        'MarkerSize',5,'HandleVisibility','off')
-    plot(plot_axes,epsilon,reciprocal_MC,'o','LineStyle','none', ...
-        'Color',[0.50 0.10 0.40],'MarkerFaceColor',[0.50 0.10 0.40], ...
-        'MarkerSize',4,'HandleVisibility','off')
-
-    hold(plot_axes,'off')
     xlabel(plot_axes,'Energy, \epsilon_m')
     ylabel(plot_axes,'P/\langle J_m\rangle')
     title(plot_axes,'Reciprocal occupations')
-    legend(plot_axes,[simulated_plot,RJ_plot,MC_plot], ...
-        {'Simulated','Rayleigh-Jeans','Microcanonical'}, ...
-        'Location','eastoutside','Box','off')
     xlim(plot_axes,tight_plot_limits(epsilon))
-
-    reciprocal_values = [reciprocal_sim;reciprocal_RJ;reciprocal_MC];
-    reciprocal_values = reciprocal_values(isfinite(reciprocal_values));
-    if ~isempty(reciprocal_values)
-        ylim(plot_axes,tight_plot_limits(reciprocal_values))
-    end
     grid(plot_axes,'on')
     box(plot_axes,'off')
     plot_axes.TickDir = 'out';
     plot_axes.Layer = 'top';
 end
 
-function plot_marginals(parent,statistics,U,P,epsilon)
-    %% Plot
+function [plot_axes,simulation_plot] = plot_marginals(parent,statistics,P)
     M = statistics.N_modes;
     plot_layout = tiledlayout(parent,'flow', ...
         'TileSpacing','compact','Padding','compact');
-    marginal_x = linspace(0,P,200);
-    grape_bottom = [0.66 0.75 1.00];
-    grape_top = [0.13 0.20 0.52];
-
+    plot_axes = gobjects(1,M);
     for mm = 1:M
-        plot_axes = nexttile(plot_layout);
-        hold(plot_axes,'on')
-
-        marginal_sim_edges = statistics.marginal.edges(mm,:)/P;
-        marginal_sim_pdf = P*statistics.marginal.pdf(mm,:);
-        [marginal_MC_x,marginal_MC_pdf] = ...
-            marginals(mm,marginal_x,U,P,epsilon);
-
-        simulation_plot = gradient_histogram(plot_axes, ...
-            marginal_sim_edges,marginal_sim_pdf,grape_bottom,grape_top);
-        theory_plot = plot(plot_axes,marginal_MC_x/P, ...
-            P*marginal_MC_pdf,'Color',[1.00 0.40 0.60], ...
-            'LineWidth',2.8);
-
-        hold(plot_axes,'off')
-        title(plot_axes,append("m = ",string(mm)))
-        xlim(plot_axes,[0 1])
-
-        marginal_max = max([marginal_sim_pdf,marginal_MC_pdf*P],[],'all');
-        if ~isfinite(marginal_max) || marginal_max <= 0
-            marginal_max = 1;
-        end
-        ylim(plot_axes,[0 1.1*marginal_max])
-        grid(plot_axes,'on')
-        box(plot_axes,'on')
-
-        if mm == 1
-            legend(plot_axes,[simulation_plot,theory_plot], ...
-                {'Simulated','Microcanonical'},'Location','best','Box','off')
-        end
+        ax = nexttile(plot_layout);
+        plot_axes(mm) = ax;
+        hold(ax,'on')
+        bars = gradient_histogram(ax,statistics.marginal.edges(mm,:)/P, ...
+            P*statistics.marginal.pdf(mm,:),[0.66 0.75 1.00],[0.13 0.20 0.52]);
+        if mm==1, simulation_plot = bars; end
+        title(ax,append("m = ",string(mm)))
+        xlim(ax,[0 1])
+        grid(ax,'on')
+        box(ax,'on')
     end
-
     title(plot_layout,'Marginal distributions')
     xlabel(plot_layout,'J_m/P')
     ylabel(plot_layout,'p_m(J_m/P)')
 end
 
-function plot_pearson(parent,statistics,U,P,epsilon)
-    %% Correlations
+function [plot_axes,simulation_plot] = plot_pearson(parent,statistics)
     M = statistics.N_modes;
-    modes = (1:M).';
     pearson_sim = statistics.pearson_correlations;
-    pearson_MC = pearson_correlations(U,P,epsilon);
-
     pearson_sim(~isfinite(pearson_sim)) = 0;
-    pearson_sim = max(min(real(pearson_sim),1),-1);
-    pearson_MC(~isfinite(pearson_MC)) = 0;
-    pearson_MC = max(min(real(pearson_MC),1),-1);
-    pearson_sim = triu(pearson_sim,1);
-    pearson_MC = triu(pearson_MC,1);
+    pearson_sim = triu(max(min(real(pearson_sim),1),-1),1);
 
     correlation_colors = flipud(ot_colormap('redshift',256));
     color_values = linspace(-1,1,size(correlation_colors,1)).';
@@ -611,14 +612,6 @@ function plot_pearson(parent,statistics,U,P,epsilon)
         pearson_bars(nn).LineWidth = 0.15;
     end
 
-    [mode_n,mode_m] = meshgrid(modes,modes);
-    theory_points = triu(true(M),1) & pearson_MC ~= 0;
-    pearson_theory = scatter3(plot_axes,mode_n(theory_points), ...
-        mode_m(theory_points),abs(pearson_MC(theory_points)),42, ...
-        pearson_MC(theory_points),'filled','MarkerEdgeColor',[0.05 0.05 0.05], ...
-        'LineWidth',0.8);
-
-    hold(plot_axes,'off')
     colormap(plot_axes,correlation_colors)
     clim(plot_axes,[-1 1])
     pearson_colorbar = colorbar(plot_axes);
@@ -634,11 +627,8 @@ function plot_pearson(parent,statistics,U,P,epsilon)
     grid(plot_axes,'on')
     box(plot_axes,'off')
     triangular_prism(plot_axes,[0.5 M + 0.5],[0 1])
-
-    pearson_bars(1).DisplayName = 'Simulated';
-    pearson_theory.DisplayName = 'Microcanonical';
-    legend(plot_axes,[pearson_bars(1),pearson_theory], ...
-        'Location','best','Box','off')
+    hold(plot_axes,'on')
+    simulation_plot = pearson_bars(1);
 end
 
 function plot_two_mode_joint(parent,statistics,P,mode_index)
@@ -748,7 +738,8 @@ function [energy_plot,occupation_plot] = ...
         energy_scale = max(1,max(abs(energy)));
         tolerance = max(100*eps(energy_scale),1e-10*energy_span);
         gaps = diff(energy);
-        sorted_gaps = sort(max(gaps,tolerance),'descend');
+        % Repeated energies are not gaps between bands.
+        sorted_gaps = sort(gaps(gaps>tolerance),'descend');
         gap_ratios = sorted_gaps(1:end-1)./sorted_gaps(2:end);
         I_cut = find(gap_ratios >= 4,1,'first');
 

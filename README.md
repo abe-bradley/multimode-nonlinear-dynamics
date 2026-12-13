@@ -6,7 +6,7 @@ When you send light into a multimode nonlinear system at moderate power levels, 
 
 What you'll find:
 - **A lattice builder**: an interactive editor for designing coupled-waveguide lattices, from a single chain to composite lattices with several sublattices. It's my favorite part!
-- **Discrete NLSE (DNLSE) simulations** of those lattices, with mode statistics compared against Rayleigh–Jeans and exact microcanonical predictions.
+- **Discrete NLSE (DNLSE) simulations** of those lattices, with mode statistics compared against microcanonical, canonical, and grand canonical (Rayleigh–Jeans) predictions.
 - **Beam propagation (BPM)** codes for the continuous NLSE, in space (2D) and in time (1+1D).
 - **Visualizers** for mode dynamics, conservation laws, statistics, and the geometry of phase space.
 
@@ -21,7 +21,7 @@ More is on the way: a multimode NLSE solver and Lugiato–Lefever codes (see [Co
 
 The scripts in `MATLAB/Operators` are starting points, in the sense that each one has its parameters near the top, with lots of alternatives (other lattices, other launch conditions, other structures) sitting right there commented out. Changing parameters and uncommenting things is a great way to get familiar. The defaults take anywhere from a few seconds to about a minute to run.
 
-**Requirements.** So far, just MATLAB, with a desktop session for the interactive tools. I develop in R2026b, and I have tested most of the repo on version dating back to R2024a. The Symbolic Math Toolbox is optional: the microcanonical code only reaches for it when double precision can't resolve a cancellation, and it tells you if that happens.
+**Requirements.** So far, just MATLAB, with a desktop session for the interactive tools. I develop in R2026b, and I have tested most of the repo on versions dating back to R2024a. The microcanonical and canonical solvers normally use double precision. Some cases with severe numerical cancellation require Symbolic Math Toolbox.
 
 ## The lattice builder
 
@@ -92,21 +92,31 @@ where $a_n$ is the field in waveguide $n$ and $H$ comes from the lattice builder
 5. **Check conservation laws.** A viewer shows the power and the linear, nonlinear, and total energy. It also splits the nonlinear energy into a uniform-phase part and a four-wave-mixing part.
 6. **Collect statistics** over the late portion of propagation and across all members, and compare them with theory.
 
-Two more viewers open along the way. The **modal dynamics** viewer shows mode evolution, entropy evolution, three-mode trajectories, complex-plane portraits of each mode, and mutual coherence. The **thermodynamics** viewer compares simulation against theory: mean occupations, reciprocal occupations, marginal distributions, Pearson correlations, and two-mode joint distributions.
+Two more viewers open along the way. The **modal dynamics** viewer shows mode evolution, entropy evolution, three-mode trajectories, complex-plane portraits of each mode, and mutual coherence.
+
+In the **thermodynamics** viewer, use the **MC**, **CC**, and **GC** checkboxes to overlay any combination of predictions on the simulated mean occupations, reciprocal occupations, marginal distributions, and Pearson correlations. Clear all three to see just the simulation. The two-mode joint view shows simulation data only.
 
 ### The theory side
 
-Both predictions use the power $P$ and the linear energy $U = \sum_m \varepsilon_m J_m$, where the $\varepsilon_m$ are the eigenvalues of $H$. This is the natural setting when the nonlinearity is weak compared to the coupling.
+When the nonlinearity is weak compared to the coupling, we can describe a state by its modal occupations $J_m$ and the eigenvalues $\varepsilon_m$ of $H$. All three ensembles use the same inputs: power $P$ and linear energy $U$. The difference is which quantities can fluctuate from one realization to the next.
 
-**Rayleigh–Jeans.** This is the standard optical thermodynamics result,
+| Ensemble | Power $\sum_m J_m$ | Linear energy $\sum_m \varepsilon_m J_m$ |
+| --- | --- | --- |
+| Microcanonical (MC) | Fixed at $P$ | Fixed at $U$ |
+| Canonical (CC) | Fixed at $P$ | Mean $U$ |
+| Grand canonical (GC) | Mean $P$ | Mean $U$ |
+
+**Grand canonical (Rayleigh–Jeans).** The occupations are independent exponential random variables with means
 
 ```math
 \langle J_m \rangle = \frac{T}{\varepsilon_m - \mu},
 ```
 
-with the temperature $T$ and chemical potential $\mu$ fixed by $P$ and $U$.
+with the temperature $T$ and chemical potential $\mu$ fixed by the two mean constraints. A single mode can carry more than $P$. The viewer shows the common range $0 \leq J_m/P \leq 1$, but `gc_marginals` also evaluates the tail beyond that range.
 
-**Exact microcanonical.** For a finite number of modes $M$, I count every arrangement of occupations that has *exactly* power $P$ and energy $U$. In available phase-space volume is then
+**Canonical.** Here the modes share exactly $P$ units of power. On that fixed-power simplex, the probability density is proportional to $\exp(-\sum_m \varepsilon_m J_m/T)$. The solver finds the temperature that gives mean energy $U$. Unlike the grand canonical case, an increase in one occupation must be offset by decreases in others.
+
+**Exact microcanonical.** For a finite number of modes $M$, I count every arrangement of occupations that has *exactly* power $P$ and energy $U$. The available phase-space volume is
 
 ```math
 \Omega(U,P) = \int_{J_m \ge 0} \delta\Big(P - \sum_m J_m\Big)\, \delta\Big(U - \sum_m \varepsilon_m J_m\Big)\, d^M J ,
@@ -114,28 +124,46 @@ with the temperature $T$ and chemical potential $\mu$ fixed by $P$ and $U$.
 
 which the code evaluates in closed form, including degenerate spectra. The expressions can get computationally complex rather rapidly as the system scales in size, so the numerical implementations are designed carefully enough to avoid catastrophic cancellations. Everything else follows from it: the temperature $T = (\partial \ln\Omega / \partial U)^{-1}$, the chemical potential, the mean occupations, the full marginal distributions, and the correlations between modes. With only a handful of modes the average modal content differs noticeably from Rayleigh–Jeans, and the two generally agree as $M$ grows.
 
-These functions also work on their own:
+### Comparing the ensembles in MATLAB
+
+After `init_pkg`, you can compare all three predictions without running a propagation:
 
 ```matlab
-[T_MC, mu_MC] = calculate_MC(U, P, epsilon);   % exact microcanonical
-[T_GC, mu_GC] = calculate_GC(U, P, epsilon);   % grand canonical
-J_GC = rayleigh_jeans(T_GC, mu_GC, epsilon);
+epsilon = [-2 -1 0 1 2];
+P = 2;
+U = -1;
 
-alpha = zeros(size(epsilon));
-alpha(1) = 1;
-mean_J1_MC = mixed_moments(U, P, epsilon, alpha);
+[T_MC, mu_MC, S_MC, J_MC] = mc_intensives(U, P, epsilon);
+[T_CC, mu_CC, S_CC, J_CC] = cc_intensives(U, P, epsilon);
+[T_GC, mu_GC, S_GC, J_GC] = gc_intensives(U, P, epsilon);
+
+disp([epsilon(:), J_MC, J_CC, J_GC])  % one row per mode
 ```
 
-The parameter solvers return only temperature and chemical potential. Modal
-occupations are evaluated separately by `rayleigh_jeans` or `mixed_moments`.
+All three functions return `[T, mu, S, J]`: temperature, chemical potential, entropy (the natural log of the ordinary volume), and mean occupations. For a fixed spectrum, `U` and `P` can be equal-sized arrays, or either can be a scalar. Each column of `J` is one state, with modes in the original order. Omit the fourth output to skip the microcanonical first-moment calculations.
 
-`weighted_volume(U,P,epsilon,alpha,dO)` evaluates the monomial-weighted volume
-and its derivatives with respect to energy and power. `alpha` contains one
-nonnegative integer exponent per mode; omit it or pass `[]` for ordinary volume.
-The derivative orders `dO=[n_U,n_P]` default to `[0 0]`. Its three outputs are the
-value, its sign, and the logarithm of its absolute value. `mixed_moments` divides
-the weighted volume by the ordinary volume in the log domain and supplies the
-finite normalized limits at exact spectral edges.
+The same prefixes (`mc_`, `cc_`, `gc_`) work for the other statistics. For example, with the state above:
+
+```matlab
+alpha = [1 1 0 0 0];
+J12 = cc_moments(U, P, epsilon, alpha);   % mean of J_1 * J_2
+[x, pdf] = cc_marginals(1, linspace(0, P, 201), U, P, epsilon);
+rho = cc_correlations(U, P, epsilon);     % Pearson correlation matrix
+[W, signW, logW] = cc_weighted_volume(U, P, epsilon, alpha, [0 0]);
+```
+
+`alpha` contains one nonnegative integer exponent per mode. For the weighted volume, omit it or pass `[]` for the ordinary volume. The derivative orders `dO = [n_U, n_P]` default to `[0 0]`. The outputs are the value, its sign, and the logarithm of its absolute value. The canonical derivatives hold $1/T$ fixed; the grand canonical derivatives hold both $1/T$ and $-\mu/T$ fixed.
+
+The microcanonical solver repeats
+each energy `1 + alpha(k)` times and sums nonnegative contributions in a
+triangular table. For derivatives, an unresolved subtraction is recomputed
+only at the affected states using exact arithmetic.
+
+`mc_intensives` and `mc_moments` take ratios in the log domain. At spectral
+edges the solver uses inward limits, including signed zero temperature when
+the volume vanishes. At an interior knot the derivative uses the left limit
+at or below the mean energy per mode, and the right limit above it. A
+constant spectrum has no ordinary energy density.
 
 ## Seeing the constraints
 
@@ -150,33 +178,6 @@ Both scripts in `MATLAB/Operators/Propagation/BPM` use the split-step Fourier me
 
 - **`bpm_xz.m`: beams in space.** A paraxial beam in a 2D refractive-index landscape $n(x,z)$ with Kerr nonlinearity. A built-in finite-difference mode solver finds the guided modes, so you can launch them directly. The default is a single waveguide with its first two modes launched. Commented out and ready to go: a single soliton, two interacting solitons with a relative phase, a waveguide with a Gaussian launch, a directional coupler, and manual Gaussian or sech launches. The index is stored at every $z$ step, so structures that change along $z$ just mean filling in that array.
 - **`bpm_tz.m`: light in time.** The classic fiber NLSE, with dispersion from a fused-silica Sellmeier model, loss, and self-phase modulation. It handles pulses like any temporal split-step code. The configuration I pushed, though, is a finite-linewidth CW laser: an ensemble of fields with random-walk phase noise, whose averaged spectra show how the line broadens. For classic pulse propagation, replace the initial field with your pulse and use a single ensemble member.
-
-## Repository layout
-
-```
-init_pkg.m        initialize the package in MATLAB
-MATLAB/
-  Operators/      the scripts you run
-  Functions/      the building blocks they call
-  Data/           example lattices
-```
-
-Inside `MATLAB/Functions`:
-
-| Folder | Contents |
-| --- | --- |
-| `System configuration` | `lattice_config`, the lattice builder |
-| `Propagators` | `dnlse`, the DNLSE right-hand side |
-| `Mode solvers` | `eigk` (modes plus Kerr overlap coefficients), `laplacian_1d` |
-| `Conserved quantities` | `kerr_conservation` |
-| `Statistics` | `modal_statistics`: moments, correlations, histograms |
-| `Thermodynamics/Grand canonical` | `calculate_GC` for temperature and chemical potential, `rayleigh_jeans` for modal means |
-| `Thermodynamics/Microcanonical/Nearly linear` | `calculate_MC`, `weighted_volume`, `mixed_moments`, `marginals`, `pearson_correlations`, and `compute_weights` |
-| `Plotting` | the viewers, a progress bar, and `ot_colormap` |
-| `Materials` | `sellmeier_silica` |
-| `Basics` | `codes_root` (active MND package or snapshot location), `noiser`, `degeneracy`, and small helpers |
-
-`ot_colormap` gives every plot one interface to MATLAB's built-in colormaps and about 180 bundled scientific palettes.
 
 ## Coming soon
 

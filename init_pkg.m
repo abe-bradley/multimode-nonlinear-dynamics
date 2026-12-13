@@ -3,7 +3,7 @@ function init_pkg()
     root = fileparts(mfilename('fullpath'));
     folders = {};
     excluded = {'tests','Data','Results','outputs','Exports','Recycling', ...
-        'build','archive','backup','backups','Launchers','matlab_test_preferences'};
+        'Residual','build','archive','backup','backups','Launchers','matlab_test_preferences'};
     for tree = {'Functions','Operators'}
         top = fullfile(root,'MATLAB',tree{1});
         candidates = strsplit(genpath(top),pathsep);

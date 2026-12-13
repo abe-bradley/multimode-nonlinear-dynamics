@@ -1,4 +1,4 @@
-function rho = pearson_correlations(U,P,epsilon)
+function rho = mc_correlations(U,P,epsilon)
     epsilon = epsilon(:).';
 
     M = numel(epsilon);
@@ -14,10 +14,10 @@ function rho = pearson_correlations(U,P,epsilon)
         ii = f(aa);
 
         alpha(ii) = 1;
-        mu(aa) = mixed_moments(U,P,epsilon,alpha);
+        mu(aa) = mc_moments(U,P,epsilon,alpha);
 
         alpha(ii) = 2;
-        second_moment(aa) = mixed_moments(U,P,epsilon,alpha);
+        second_moment(aa) = mc_moments(U,P,epsilon,alpha);
     end
 
     variance = second_moment - mu.^2;
@@ -43,7 +43,7 @@ function rho = pearson_correlations(U,P,epsilon)
             alpha(f(aa)) = 1;
             alpha(f(bb)) = 1;
 
-            cross_moment = mixed_moments(U,P,epsilon,alpha);
+            cross_moment = mc_moments(U,P,epsilon,alpha);
             covariance = cross_moment - mu(aa)*mu(bb);
             rho_ab = covariance/(sigma(aa)*sigma(bb));
 

@@ -32,7 +32,7 @@ J_eq = zeros(M,1);
 for mm = 1:M
     alpha = zeros(1,M);
     alpha(mm) = 1;
-    J_eq(mm) = mixed_moments(U,P,epsilon,alpha);
+    J_eq(mm) = mc_moments(U,P,epsilon,alpha);
 end
 
 %% Plot the manifold!

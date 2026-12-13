@@ -1,7 +1,7 @@
-function MM = mixed_moments(U,P,epsilon,alpha)
-% MIXED_MOMENTS Normalized microcanonical moments of modal occupations.
-%   MM = MIXED_MOMENTS(U,P,EPSILON,ALPHA) returns <prod J_k^ALPHA_k>.
-%   WEIGHTED_VOLUME supplies the factorial-inclusive numerator and ordinary
+function MM = mc_moments(U,P,epsilon,alpha)
+% MC_MOMENTS Normalized microcanonical moments of modal occupations.
+%   MM = MC_MOMENTS(U,P,EPSILON,ALPHA) returns <prod J_k^ALPHA_k>.
+%   MC_WEIGHTED_VOLUME supplies the factorial-inclusive numerator and ordinary
 %   volume. Their ratio is formed from signs and logarithms so intermediate
 %   underflow or overflow does not destroy a representable moment.
 %   Exact spectral edges use the finite normalized simplex limit.
@@ -15,7 +15,7 @@ function MM = mixed_moments(U,P,epsilon,alpha)
     alpha = double(alpha(:).');
 
     if ~isscalar(U) && ~isscalar(P) && ~isequal(size(U),size(P))
-        error('mixed_moments:InputSize', ...
+        error('mc_moments:InputSize', ...
             'U and P must be scalars or arrays of equal size.')
     end
     [U_grid,P_grid,output_size] = expand_inputs(U,P);
@@ -34,9 +34,9 @@ function MM = mixed_moments(U,P,epsilon,alpha)
         return
     end
 
-    [~,sign_numerator,log_numerator] = weighted_volume( ...
+    [~,sign_numerator,log_numerator] = mc_weighted_volume( ...
         U_grid,P_grid,epsilon,alpha,[0 0]);
-    [~,sign_V,log_V] = weighted_volume( ...
+    [~,sign_V,log_V] = mc_weighted_volume( ...
         U_grid,P_grid,epsilon,[],[0 0]);
     sign_MM = sign_numerator.*sign_V;
     log_MM = log_numerator - log_V;

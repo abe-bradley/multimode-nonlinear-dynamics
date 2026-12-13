@@ -1,7 +1,7 @@
-function [w,sign_w,log_w,reliable] = compute_weights( ...
+function [w,sign_w,log_w,reliable] = cc_weights( ...
         epsilon,g,recover_unreliable)
-%COMPUTE_WEIGHTS Partial-fraction weights for degenerate energy levels.
-%   W = COMPUTE_WEIGHTS(EPSILON,G) preserves the original numeric API.
+%CC_WEIGHTS Partial-fraction weights for degenerate energy levels.
+%   W = CC_WEIGHTS(EPSILON,G) preserves the original numeric API.
 %   Internal callers may also request SIGN_W and LOG_W so signed sums can
 %   be accumulated without first expanding very large weight magnitudes.
 %   The repeated-pole coefficient recurrence is unchanged; its additions

@@ -36,8 +36,10 @@
 /MATLAB/Functions/System configuration/*
 /MATLAB/Operators/Misc plots/*
 /MATLAB/Operators/Propagation/*
+!/MATLAB/Functions/Thermodynamics/Canonical/
 !/MATLAB/Functions/Thermodynamics/Grand canonical/
 !/MATLAB/Functions/Thermodynamics/Microcanonical/
+/MATLAB/Functions/Thermodynamics/Canonical/*
 /MATLAB/Functions/Thermodynamics/Grand canonical/*
 /MATLAB/Functions/Thermodynamics/Microcanonical/*
 !/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/
@@ -76,14 +78,22 @@
 !/MATLAB/Functions/Basics/system_hierarchy.m
 !/MATLAB/Functions/Conserved quantities/kerr_conservation.m
 !/MATLAB/Functions/Materials/sellmeier_silica.m
-!/MATLAB/Functions/Thermodynamics/Grand canonical/calculate_GC.m
-!/MATLAB/Functions/Thermodynamics/Grand canonical/rayleigh_jeans.m
-!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/calculate_MC.m
-!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/compute_weights.m
-!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/marginals.m
-!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/mixed_moments.m
-!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/pearson_correlations.m
-!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/weighted_volume.m
+!/MATLAB/Functions/Thermodynamics/Canonical/cc_intensives.m
+!/MATLAB/Functions/Thermodynamics/Canonical/cc_marginals.m
+!/MATLAB/Functions/Thermodynamics/Canonical/cc_moments.m
+!/MATLAB/Functions/Thermodynamics/Canonical/cc_correlations.m
+!/MATLAB/Functions/Thermodynamics/Canonical/cc_weighted_volume.m
+!/MATLAB/Functions/Thermodynamics/Canonical/cc_weights.m
+!/MATLAB/Functions/Thermodynamics/Grand canonical/gc_intensives.m
+!/MATLAB/Functions/Thermodynamics/Grand canonical/gc_marginals.m
+!/MATLAB/Functions/Thermodynamics/Grand canonical/gc_moments.m
+!/MATLAB/Functions/Thermodynamics/Grand canonical/gc_correlations.m
+!/MATLAB/Functions/Thermodynamics/Grand canonical/gc_weighted_volume.m
+!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/mc_intensives.m
+!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/mc_marginals.m
+!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/mc_moments.m
+!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/mc_correlations.m
+!/MATLAB/Functions/Thermodynamics/Microcanonical/Nearly linear/mc_weighted_volume.m
 !/MATLAB/Functions/Mode solvers/eigk.m
 !/MATLAB/Functions/Mode solvers/laplacian_1d.m
 !/MATLAB/Functions/Plotting/Colormaps/COLORMAPS.txt
@@ -122,6 +132,7 @@
 !/MATLAB/Functions/Plotting/plot_thermodynamics.m
 !/MATLAB/Functions/Plotting/progress_bar.m
 !/MATLAB/Functions/Plotting/progress_points.m
+!/MATLAB/Functions/Plotting/set_light_theme.m
 !/MATLAB/Functions/Propagators/DNLSE/dnlse.m
 !/MATLAB/Functions/Statistics/modal_statistics.m
 !/MATLAB/Functions/Statistics/volume_estimator.m
